@@ -971,6 +971,37 @@ void CsoundAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 
     if (pendingStateRestore.exchange (false) || ! isEngineRunning() || channelsChanged || sampleRateChanged)
     {
+        // AUv3 (AUM e altri host iOS): JuceAudioUnitv3::init e
+        // allocateRenderResources chiamano prepareToPlay su una coda XPC,
+        // non sul message thread. compileAndStart deve girare sul message
+        // thread: la compilazione si rimanda li'. Fino ad allora processBlock
+        // suona silenzio (motore non attivo). Una sola compilazione in coda:
+        // usa il testo e la sample rate correnti quando parte.
+        if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
+        {
+            if (! prepareCompileQueued.exchange (true))
+            {
+                juce::MessageManager::callAsync ([this, alive = aliveFlag]
+                {
+                    if (alive->load())
+                        startEngineFromPrepare();
+                });
+            }
+            return;
+        }
+
+        startEngineFromPrepare();
+    }
+}
+
+void CsoundAudioProcessor::startEngineFromPrepare()
+{
+    jassert (juce::MessageManager::getInstance()->isThisTheMessageThread());
+
+    prepareCompileQueued = false;
+    pendingStateRestore  = false;   // compila gia' il testo ripristinato (getCsdText)
+
+    {
         compileAndStart (getCsdText());
 
         // Standalone: al lancio dell'app il motore e' compilato e pronto ma
@@ -1180,7 +1211,10 @@ void CsoundAudioProcessor::compileAndStart (const juce::String& newCsdText)
 
     // CsoundAPI::csoundInitialize() e' idempotente: e' sicuro chiamarla ogni volta che
     // creiamo una nuova istanza (mirror del pattern usato in csGrain).
-    CsoundAPI::csoundInitialize (CSOUNDINIT_NO_ATEXIT);
+    // NO_SIGNAL_HANDLER: un plugin non deve installare gestori di segnale
+    // nel processo dell'host (Csound chiamerebbe exit(1) e chiuderebbe
+    // l'host o l'estensione AUv3 con tutte le istanze).
+    CsoundAPI::csoundInitialize (CSOUNDINIT_NO_SIGNAL_HANDLER | CSOUNDINIT_NO_ATEXIT);
 
     // Il secondo argomento di CsoundAPI::csoundCreate() (opcodedir) sovrascrive la
     // cartella di default - assoluta e quindi inutilizzabile in un bundle

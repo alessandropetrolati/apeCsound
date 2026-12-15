@@ -1125,6 +1125,13 @@ private:
     // testo appena ripristinato - vedi il commento esteso nel .cpp.
     void scheduleRecompileAfterRestore (const juce::String& restoredCsd);
 
+    // Parte di prepareToPlay che compila (message thread). Se prepareToPlay
+    // arriva da un thread dell'host (AUv3: JuceAudioUnitv3::init e
+    // allocateRenderResources su una coda XPC) viene rimandata qui con
+    // callAsync; prepareCompileQueued evita di accodarne piu' di una.
+    void startEngineFromPrepare();
+    std::atomic<bool> prepareCompileQueued { false };
+
     // Imposta in UN solo passaggio il valore di ogni parametro assegnato:
     // quello salvato nel progetto (<P channel type value/>, per nome canale)
     // se c'e', altrimenti il default dello slot. Va chiamata DOPO che la
