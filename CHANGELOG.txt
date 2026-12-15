@@ -16,9 +16,9 @@ FIXES
 EDITOR
   * /* */ comments inside <CsOptions> are shown in red and struck through:
     Csound does not accept them there (use ; instead).
-  * endin and endop are no longer moved to column 0 automatically: they
-    stay where you put them. Spaces and tabs you type are never removed
-    (before, a space typed before endif was undone at once).
+  * endin and endop go to column 0 (like instr) once, when you finish
+    typing them; after that spaces and tabs you type are never removed
+    (before, a space typed before endif or endin was undone at once).
 
 1.1.1 (November 2026)
 ---------------------

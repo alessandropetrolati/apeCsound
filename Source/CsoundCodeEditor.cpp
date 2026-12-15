@@ -840,20 +840,31 @@ void CsoundCodeEditor::codeDocumentTextInserted (const juce::String& newText, in
     // Un inserimento multi-riga (paste, replaceAllContent...) e' gestito
     // riga per riga da chi lo genera: qui ci occupiamo solo del caso
     // "l'utente ha appena completato una parola a inizio riga".
-    // Spazi e tab digitati dall'utente non si toccano mai (prima uno spazio
-    // davanti a "endif" veniva tolto subito). endin / endop: nessun
-    // riallineamento automatico, l'utente li mette dove vuole.
+    // Riallineamento UNA volta, quando si finisce di scrivere la keyword
+    // (endin / endop a colonna 0 come instr; endif, od, else sotto il loro
+    // blocco). Spazi e tab digitati dopo non si toccano: l'utente puo'
+    // spostare la riga dove vuole, e scrivere altro sulla riga (un
+    // commento...) non la riallinea di nuovo.
     if (! newText.containsChar ('\n') && newText.trim().isNotEmpty())
     {
         const juce::CodeDocument::Position pos (codeDocument, insertIndex);
         const int line = pos.getLineNumber();
+        const auto lineText = codeDocument.getLine (line);
 
-        const auto trimmed = stripCommentAndTrim (codeDocument.getLine (line));
-        const auto lower = trimmed.toLowerCase();
+        int firstNonWs = 0;
+        while (firstNonWs < lineText.length() && (lineText[firstNonWs] == ' ' || lineText[firstNonWs] == '\t'))
+            ++firstNonWs;
 
-        static const juce::StringArray dedentWholeLine { "endif", "od", "else" };
+        int wordEnd = firstNonWs;
+        while (wordEnd < lineText.length() && (juce::CharacterFunctions::isLetterOrDigit (lineText[wordEnd]) || lineText[wordEnd] == '_'))
+            ++wordEnd;
 
-        if (dedentWholeLine.contains (lower) || lower.startsWith ("elseif"))
+        const auto word = lineText.substring (firstNonWs, wordEnd).toLowerCase();
+        const bool justCompleted = pos.getIndexInLine() + newText.length() == wordEnd;
+
+        static const juce::StringArray dedentWords { "endin", "endop", "endif", "od", "else", "elseif" };
+
+        if (justCompleted && dedentWords.contains (word))
             reindentLine (line);
     }
 
