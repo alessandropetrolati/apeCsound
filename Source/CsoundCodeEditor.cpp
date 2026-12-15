@@ -171,8 +171,14 @@ void CsoundCodeEditor::handleReturnKey()
     // Return su una riga che chiude un blocco (endin, endop, endif, od,
     // else...): prima la si riallinea al suo blocco (endin sotto instr),
     // anche se la parola e' arrivata dall'autocompletamento o da un incolla.
-    if (! isReadOnly() && startsWithDedentKeyword (stripCommentAndTrim (doc.getLine (line))))
-        reindentLine (line);
+    // endin / endop esclusi: restano dove l'utente li ha messi.
+    {
+        const auto t = stripCommentAndTrim (doc.getLine (line));
+        const auto w = t.upToFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf ("\t", false, false).toLowerCase();
+
+        if (! isReadOnly() && startsWithDedentKeyword (t) && w != "endin" && w != "endop")
+            reindentLine (line);
+    }
 
     const auto caret = getCaretPos();
     line = caret.getLineNumber();
@@ -834,7 +840,10 @@ void CsoundCodeEditor::codeDocumentTextInserted (const juce::String& newText, in
     // Un inserimento multi-riga (paste, replaceAllContent...) e' gestito
     // riga per riga da chi lo genera: qui ci occupiamo solo del caso
     // "l'utente ha appena completato una parola a inizio riga".
-    if (! newText.containsChar ('\n'))
+    // Spazi e tab digitati dall'utente non si toccano mai (prima uno spazio
+    // davanti a "endif" veniva tolto subito). endin / endop: nessun
+    // riallineamento automatico, l'utente li mette dove vuole.
+    if (! newText.containsChar ('\n') && newText.trim().isNotEmpty())
     {
         const juce::CodeDocument::Position pos (codeDocument, insertIndex);
         const int line = pos.getLineNumber();
@@ -842,7 +851,7 @@ void CsoundCodeEditor::codeDocumentTextInserted (const juce::String& newText, in
         const auto trimmed = stripCommentAndTrim (codeDocument.getLine (line));
         const auto lower = trimmed.toLowerCase();
 
-        static const juce::StringArray dedentWholeLine { "endin", "endif", "od", "endop", "else" };
+        static const juce::StringArray dedentWholeLine { "endif", "od", "else" };
 
         if (dedentWholeLine.contains (lower) || lower.startsWith ("elseif"))
             reindentLine (line);
@@ -1598,7 +1607,41 @@ void CsoundCodeEditor::refreshUserOpcodeHighlight()
         names.add (udo.name);
     names.sort (false);
 
-    if (csTok->setUserOpcodes (names))
+    // Righe dentro <CsOptions>...</CsOptions>: li' /* */ non e' un
+    // commento per Csound (vedi CsoundTokeniser::setOptionLines).
+    juce::Array<juce::Range<int>> optionLines;
+    {
+        auto& doc = getDocument();
+        int openedAt = -1;
+
+        for (int i = 0; i < doc.getNumLines(); ++i)
+        {
+            const auto lower = doc.getLine (i).toLowerCase();
+
+            if (openedAt < 0)
+            {
+                const int tag = lower.indexOf ("<csoptions>");
+                if (tag >= 0)
+                {
+                    openedAt = i;
+                    if (lower.indexOf (tag, "</csoptions>") >= 0) { optionLines.add ({ i, i + 1 }); openedAt = -1; }
+                }
+            }
+            else if (lower.contains ("</csoptions>"))
+            {
+                optionLines.add ({ openedAt, i + 1 });
+                openedAt = -1;
+            }
+        }
+
+        if (openedAt >= 0)
+            optionLines.add ({ openedAt, doc.getNumLines() });
+    }
+
+    const bool udoChanged     = csTok->setUserOpcodes (names);
+    const bool optionsChanged = csTok->setOptionLines (optionLines);
+
+    if (udoChanged || optionsChanged)
         retokeniseAll();
 }
 

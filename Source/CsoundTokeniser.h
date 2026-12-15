@@ -38,8 +38,15 @@ public:
         tokenType_string,
         tokenType_preprocessor,
         tokenType_punctuation,
-        tokenType_userOpcode     // UDO dichiarate nel file (opcode Nome, ...)
+        tokenType_userOpcode,    // UDO dichiarate nel file (opcode Nome, ...)
+        tokenType_invalid        // testo che Csound non accetta li' (/* */ in <CsOptions>)
     };
+
+    /** Righe (indici 0-based, fine esclusa) DENTRO i blocchi <CsOptions>
+        del documento: li' Csound non riconosce i commenti a blocco, che
+        vengono colorati come tokenType_invalid. CsoundCodeEditor le
+        ricalcola quando il testo cambia. Restituisce true se sono cambiate. */
+    bool setOptionLines (const juce::Array<juce::Range<int>>& lines);
 
     /** Nomi delle UDO del documento (CsoundCodeEditor li rilegge quando il
         testo cambia): colorati come tokenType_userOpcode. Restituisce true
@@ -55,4 +62,7 @@ private:
     juce::StringArray keywords;
     juce::StringArray opcodes;
     juce::StringArray userOpcodes;
+    juce::Array<juce::Range<int>> optionLines;
+
+    bool isOptionLine (int line) const noexcept;
 };

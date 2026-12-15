@@ -1878,6 +1878,17 @@ void CodeView::paintText (juce::Graphics& g, juce::Rectangle<int> area)
 
             g.setColour (colour);
             g.drawSingleLineText (text.trimEnd(), juce::roundToInt (x), juce::roundToInt (baseline));
+
+            // Token "Invalid" (es. /* */ in <CsOptions>): barrato, per dire
+            // che li' non vale.
+            if (seg.type >= 0 && seg.type < colourScheme.types.size()
+                && colourScheme.types.getReference (seg.type).name == "Invalid")
+            {
+                const int visibleEnd = s + lineText.substring (s, e).trimEnd().length();
+                const float x2 = (float) ((double) (gutterWidth + textInsetLeft) + columnOfIndex (lineText, visibleEnd) * charWidth - scrollX);
+                const float yMid = y + (float) lineHeight * 0.5f;
+                g.drawLine (x, yMid, x2, yMid, 1.2f);
+            }
         }
 
         // Riga con errore: sottolineatura ondulata dal primo carattere non

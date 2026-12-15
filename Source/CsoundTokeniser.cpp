@@ -25,6 +25,23 @@ bool CsoundTokeniser::setUserOpcodes (const juce::StringArray& names)
     return true;
 }
 
+bool CsoundTokeniser::setOptionLines (const juce::Array<juce::Range<int>>& lines)
+{
+    if (lines == optionLines)
+        return false;
+    optionLines = lines;
+    return true;
+}
+
+bool CsoundTokeniser::isOptionLine (int line) const noexcept
+{
+    for (const auto& r : optionLines)
+        if (r.contains (line))
+            return true;
+
+    return false;
+}
+
 bool CsoundTokeniser::isIdentifierStart (juce::juce_wchar c) noexcept
 {
     return juce::CharacterFunctions::isLetter (c) || c == '_';
@@ -85,9 +102,12 @@ int CsoundTokeniser::readNextToken (juce::CodeDocument::Iterator& source)
 
         if (source.peekNextChar() == '*')
         {
+            // In <CsOptions> Csound non riconosce /* */: le opzioni
+            // arriverebbero cosi' come sono. Colorate come non valide.
+            const bool inOptions = isOptionLine (source.getLine());
             source.skip();
             skipBlockComment (source);
-            return tokenType_comment;
+            return inOptions ? tokenType_invalid : tokenType_comment;
         }
 
         return tokenType_punctuation;
@@ -199,7 +219,8 @@ juce::CodeEditorComponent::ColourScheme CsoundTokeniser::getDefaultColourScheme(
         { "String",       0xffc41a16 }, // rosso
         { "Preprocessor", 0xff643820 }, // marrone
         { "Punctuation",  0xff4d4d4d }, // grigio medio
-        { "User Opcode",  0xff2c7a6e }  // verde acqua scuro (UDO del file)
+        { "User Opcode",  0xff2c7a6e }, // verde acqua scuro (UDO del file)
+        { "Invalid",      0xffd0021b }  // rosso, barrato (vedi CodeView)
     };
 
     juce::CodeEditorComponent::ColourScheme scheme;
@@ -227,7 +248,8 @@ juce::CodeEditorComponent::ColourScheme CsoundTokeniser::getDarkColourScheme()
         { "String",       0xffff9e8a }, // salmone
         { "Preprocessor", 0xffe0b07a }, // ocra
         { "Punctuation",  0xffa3aeb9 }, // grigio chiaro
-        { "User Opcode",  0xff67d4be }  // verde acqua (UDO del file)
+        { "User Opcode",  0xff67d4be }, // verde acqua (UDO del file)
+        { "Invalid",      0xffff6b6b }  // rosso, barrato (vedi CodeView)
     };
 
     juce::CodeEditorComponent::ColourScheme scheme;
