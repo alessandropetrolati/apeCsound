@@ -1,6 +1,25 @@
 APECSOUND - RELEASE NOTES
 =========================
 
+1.1.2 (December 2026)
+---------------------
+
+FIXES
+  * iOS / AUM: opening a saved project with several apeCsound instances
+    could crash the plug-in (and AUM with it). The AUv3 host prepares the
+    plug-in on a background thread: Csound is now always compiled on the
+    main thread. Fixed.
+  * Csound no longer installs its own crash / signal handlers inside the
+    host: a problem in one instance can no longer close the whole host
+    (or all the AUv3 instances) without a crash report.
+
+EDITOR
+  * /* */ comments inside <CsOptions> are shown in red and struck through:
+    Csound does not accept them there (use ; instead).
+  * endin and endop are no longer moved to column 0 automatically: they
+    stay where you put them. Spaces and tabs you type are never removed
+    (before, a space typed before endif was undone at once).
+
 1.1.1 (November 2026)
 ---------------------
 
